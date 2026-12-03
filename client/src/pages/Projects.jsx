@@ -16,6 +16,7 @@ import api from "../api/client.js";
 import ProjectCard from "../components/ProjectCard.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import Loader from "../components/Loader.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import {
   PREDEFINED_SKILLS,
   PROJECT_CATEGORIES,
@@ -26,6 +27,7 @@ import { getSkillMatch } from "../utils/skillMatch.js";
 const PAGE_SIZE = 12;
 
 export default function Projects() {
+  const toast = useToast();
   const [projects, setProjects] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [pagination, setPagination] = useState(null);
@@ -58,8 +60,11 @@ export default function Projects() {
       const res = await api.get("/projects", { params });
       setProjects(res.data.projects || []);
       setPagination(res.data.pagination);
+      toast.success("15 sample projects seeded!");
     } catch (err) {
-      setError(err.response?.data?.error || "Failed to seed demo projects. Make sure the server is running.");
+      const msg = err.response?.data?.error || "Failed to seed demo projects. Make sure the server is running.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSeeding(false);
     }
@@ -187,7 +192,7 @@ export default function Projects() {
       </div>
 
       {/* ── Search & Filter Controls ── */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-100 p-4 shadow-xs">
+      <div className="space-y-3 rounded-2xl border border-slate-300/80 bg-slate-200/75 p-4 shadow-xs">
         {/* Row 1: Search & Core Dropdowns */}
         <div className="flex flex-col gap-3 sm:flex-row">
           {/* Search bar */}
@@ -200,7 +205,7 @@ export default function Projects() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search projects by title, stack, or description..."
-              className="w-full rounded-xl border border-slate-300/80 bg-slate-200/60 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all shadow-2xs"
+              className="w-full rounded-xl border border-slate-300/80 bg-white/90 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all shadow-2xs"
             />
             {q && (
               <button
@@ -221,7 +226,7 @@ export default function Projects() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="appearance-none rounded-xl border border-slate-300/80 bg-slate-200/60 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
+              className="appearance-none rounded-xl border border-slate-300/80 bg-white/90 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
             >
               <option value="All">All Categories</option>
               {PROJECT_CATEGORIES.map((c) => (
@@ -241,7 +246,7 @@ export default function Projects() {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="appearance-none rounded-xl border border-slate-300/80 bg-slate-200/60 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
+              className="appearance-none rounded-xl border border-slate-300/80 bg-white/90 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
             >
               <option value="All">All Roles</option>
               {PROJECT_ROLES.map((r) => (
@@ -261,7 +266,7 @@ export default function Projects() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="appearance-none rounded-xl border border-slate-300/80 bg-slate-200/60 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
+              className="appearance-none rounded-xl border border-slate-300/80 bg-white/90 py-2.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 cursor-pointer shadow-2xs"
             >
               <option value="newest">Newest First</option>
               <option value="match">Best Skill Match ✨</option>
@@ -271,8 +276,8 @@ export default function Projects() {
         </div>
 
         {/* Row 2: Skill Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200 text-xs">
-          <span className="font-semibold text-slate-500 mr-1 flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-300/70 text-xs">
+          <span className="font-semibold text-slate-600 mr-1 flex items-center gap-1">
             <Filter size={11} /> Filter Skill:
           </span>
           <button
@@ -314,8 +319,8 @@ export default function Projects() {
         </div>
 
         {/* Row 3: Quick Campus Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/80">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-300/70">
+          <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mr-1">
             Quick Filter:
           </span>
           {[

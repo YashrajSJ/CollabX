@@ -26,12 +26,14 @@ import api from "../api/client.js";
 import Loader from "../components/Loader.jsx";
 import SkillBadges from "../components/SkillBadges.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import { PROJECT_ROLES } from "../constants/skills.js";
 import { getSkillMatch } from "../utils/skillMatch.js";
 
 export default function ProjectDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [project, setProject] = useState(null);
   const [me, setMe] = useState(null);
   const [joinRequest, setJoinRequest] = useState(null);
@@ -44,6 +46,7 @@ export default function ProjectDetails() {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(window.location.href);
       setCopied(true);
+      toast.success("Project link copied!");
       setTimeout(() => setCopied(false), 2000);
     }
   }
@@ -89,8 +92,11 @@ export default function ProjectDetails() {
       setShowApplyModal(false);
       setApplyMessage("");
       await load();
+      toast.success("Application sent to project lead!");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to send request");
+      const msg = err.response?.data?.message || "Failed to send request";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setActing(false);
     }
@@ -100,9 +106,12 @@ export default function ProjectDetails() {
     setDeleting(true);
     try {
       await api.delete(`/projects/${id}`);
+      toast.success("Project deleted.");
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to delete project");
+      const msg = err.response?.data?.message || "Failed to delete project";
+      setError(msg);
+      toast.error(msg);
       setShowDeleteModal(false);
     } finally {
       setDeleting(false);
@@ -113,9 +122,12 @@ export default function ProjectDetails() {
     setLeaving(true);
     try {
       await api.delete(`/projects/${id}/members/me`);
+      toast.info("You left the project team.");
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to leave project");
+      const msg = err.response?.data?.message || "Failed to leave project";
+      setError(msg);
+      toast.error(msg);
       setShowLeaveModal(false);
     } finally {
       setLeaving(false);
@@ -288,7 +300,7 @@ export default function ProjectDetails() {
       )}
 
       {/* ── Main Layout ── */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 pb-24 lg:grid-cols-12 lg:pb-0">
         {/* Left Column (8 of 12) */}
         <div className="space-y-6 lg:col-span-8">
           {/* Main Identity Hero Card */}
@@ -367,7 +379,7 @@ export default function ProjectDetails() {
             {/* Opportunity Specs Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Recruiting
                 </p>
                 <p className="mt-0.5 font-semibold text-slate-800 truncate">
@@ -376,7 +388,7 @@ export default function ProjectDetails() {
               </div>
 
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Team Slots
                 </p>
                 <p className="mt-0.5 font-semibold text-slate-800">
@@ -385,7 +397,7 @@ export default function ProjectDetails() {
               </div>
 
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Commitment
                 </p>
                 <p className="mt-0.5 font-semibold text-slate-800 truncate">
@@ -394,7 +406,7 @@ export default function ProjectDetails() {
               </div>
 
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Deadline
                 </p>
                 <p className="mt-0.5 font-semibold text-slate-800 truncate">
@@ -534,7 +546,7 @@ export default function ProjectDetails() {
                             {member.name || "Student"}
                           </p>
                           {isCreator && (
-                            <span className="rounded-md bg-[#FFD700] border border-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-black">
+                            <span className="rounded-md bg-[#FFD700] border border-amber-300 px-1.5 py-0.5 text-xs font-bold text-black">
                               LEAD
                             </span>
                           )}
@@ -577,8 +589,8 @@ export default function ProjectDetails() {
           </div>
         </div>
 
-        {/* Right Sidebar (4 of 12) */}
-        <aside className="space-y-6 lg:col-span-4">
+        {/* Right Sidebar (4 of 12) - Sticky on Desktop */}
+        <aside className="space-y-6 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
           {/* WhatsApp Group Box (Members only) */}
           {isMember && project.whatsappNumber && (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm space-y-3">
@@ -609,7 +621,7 @@ export default function ProjectDetails() {
                 <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <Sparkles size={14} className="text-amber-500" /> Skill Match Score
                 </h2>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   Compared against your profile skills.
                 </p>
               </div>
@@ -643,7 +655,7 @@ export default function ProjectDetails() {
             {/* Skills you have */}
             {match.matched.length > 0 && (
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   You have ({match.matched.length})
                 </p>
                 <SkillBadges skills={match.matched} tone="emerald" />
@@ -653,10 +665,33 @@ export default function ProjectDetails() {
             {/* Missing skills */}
             {match.missing.length > 0 && (
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Missing ({match.missing.length})
                 </p>
                 <SkillBadges skills={match.missing} tone="rose" />
+              </div>
+            )}
+
+            {/* Desktop Sticky Quick Apply CTA */}
+            {!isOwner && !isMember && joinRequest?.status !== "pending" && (
+              <div className="hidden lg:block border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between text-xs text-slate-500 mb-2.5">
+                  <span>{project.isOpen ? `${spotsLeft} spot${spotsLeft !== 1 ? "s" : ""} left` : "Recruitment closed"}</span>
+                  <span>Due {deadlineFormatted}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowApplyModal(true)}
+                  disabled={!project.isOpen}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00072D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0a1744] disabled:opacity-50 transition shadow-sm"
+                >
+                  <Send size={13} />
+                  {joinRequest?.status === "rejected"
+                    ? "Re-apply with Note"
+                    : project.isOpen
+                    ? "Request to Join Team"
+                    : "Team is Full"}
+                </button>
               </div>
             )}
           </div>
@@ -674,6 +709,53 @@ export default function ProjectDetails() {
             </div>
           )}
         </aside>
+      </div>
+
+      {/* ── Fixed Mobile Action Bar ── */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-900 truncate">
+              {project.isOpen
+                ? `${spotsLeft} spot${spotsLeft !== 1 ? "s" : ""} available`
+                : "Recruitment Closed"}
+            </p>
+            <p className="text-xs text-slate-500 truncate">
+              {match.percent}% skill match · Due {deadlineFormatted}
+            </p>
+          </div>
+
+          {isOwner ? (
+            <Link
+              to={`/projects/${id}/requests`}
+              className="shrink-0 rounded-xl bg-[#00072D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0a1744] shadow-sm"
+            >
+              Manage Requests
+            </Link>
+          ) : isMember ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white">
+              <Check size={14} strokeWidth={3} /> Team Member
+            </span>
+          ) : joinRequest?.status === "pending" ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800">
+              <Clock size={14} /> Pending
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowApplyModal(true)}
+              disabled={!project.isOpen}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#00072D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0a1744] disabled:opacity-50 shadow-sm"
+            >
+              <Send size={13} />
+              {joinRequest?.status === "rejected"
+                ? "Re-apply"
+                : project.isOpen
+                ? "Request to Join"
+                : "Full"}
+            </button>
+          )}
+        </div>
       </div>
     </>
   );

@@ -4,6 +4,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import api from "../api/client.js";
 import SkillPicker from "../components/SkillPicker.jsx";
 import Loader from "../components/Loader.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import {
   COLLABORATION_MODES,
   PROJECT_CATEGORIES,
@@ -14,6 +15,7 @@ import {
 export default function EditProject() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -32,6 +34,19 @@ export default function EditProject() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [touched, setTouched] = useState({});
+
+  function markTouched(field) {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  }
+
+  const titleError = touched.title && !form.title.trim() ? "Project title is required." : "";
+  const descError =
+    touched.description && !form.description.trim()
+      ? "Project description is required."
+      : "";
+  const deadlineError =
+    touched.deadline && !form.deadline ? "Application deadline is required." : "";
 
   useEffect(() => {
     api
@@ -64,13 +79,29 @@ export default function EditProject() {
 
   async function onSubmit(e) {
     e.preventDefault();
+    setTouched({ title: true, description: true, deadline: true });
+    if (!form.title.trim()) {
+      setError("Please provide a project title");
+      return;
+    }
+    if (!form.description.trim()) {
+      setError("Please provide a project description");
+      return;
+    }
+    if (!form.deadline) {
+      setError("Please set an application deadline");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       await api.put(`/projects/${id}`, form);
+      toast.success("Project settings updated!");
       navigate(`/projects/${id}`);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to update project");
+      const msg = err.response?.data?.message || "Failed to update project";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -114,15 +145,29 @@ export default function EditProject() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Project Title *
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                Project Title *
+              </label>
+              <span className="text-xs text-slate-400">
+                {form.title.length}/80
+              </span>
+            </div>
             <input
               required
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+              maxLength={80}
+              className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                titleError
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                  : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+              }`}
               value={form.title}
               onChange={(e) => update("title", e.target.value)}
+              onBlur={() => markTouched("title")}
             />
+            {titleError && (
+              <p className="mt-1 text-xs font-medium text-rose-600">{titleError}</p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -162,16 +207,34 @@ export default function EditProject() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Description *
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                Description *
+              </label>
+              <span
+                className={`text-xs ${
+                  form.description.length > 900 ? "text-amber-600 font-medium" : "text-slate-400"
+                }`}
+              >
+                {form.description.length}/1000
+              </span>
+            </div>
             <textarea
               required
               rows={4}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+              maxLength={1000}
+              className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                descError
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                  : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+              }`}
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
+              onBlur={() => markTouched("description")}
             />
+            {descError && (
+              <p className="mt-1 text-xs font-medium text-rose-600">{descError}</p>
+            )}
           </div>
         </div>
 
@@ -262,10 +325,18 @@ export default function EditProject() {
               <input
                 required
                 type="date"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                  deadlineError
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                    : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+                }`}
                 value={form.deadline}
                 onChange={(e) => update("deadline", e.target.value)}
+                onBlur={() => markTouched("deadline")}
               />
+              {deadlineError && (
+                <p className="mt-1 text-xs font-medium text-rose-600">{deadlineError}</p>
+              )}
             </div>
 
             <div>

@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Sparkles } from "lucide-react";
 import api from "../api/client.js";
 import SkillPicker from "../components/SkillPicker.jsx";
 import Loader from "../components/Loader.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import { PROJECT_ROLES, YEAR_OPTIONS } from "../constants/skills.js";
 
 const emptyForm = {
@@ -24,6 +25,7 @@ const emptyForm = {
 
 export default function ProfileEdit() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,9 +79,12 @@ export default function ProfileEdit() {
         ...form,
         interests: form.interests,
       });
+      toast.success("Profile updated successfully!");
       navigate("/profile");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save profile");
+      const msg = err.response?.data?.message || "Failed to save profile";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

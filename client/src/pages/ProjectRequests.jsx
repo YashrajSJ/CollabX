@@ -55,10 +55,12 @@ import api from "../api/client.js";
 import Loader from "../components/Loader.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import SkillBadges from "../components/SkillBadges.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import { getSkillMatch } from "../utils/skillMatch.js";
 
 export default function ProjectRequests() {
   const { id } = useParams();
+  const toast = useToast();
   const [project, setProject] = useState(null);
   const [requests, setRequests] = useState([]);
   const [sortBy, setSortBy] = useState("match"); // "match" or "date"
@@ -85,8 +87,11 @@ export default function ProjectRequests() {
     try {
       await api.put(`/join-requests/${requestId}/${action}`);
       await load();
+      toast.success(action === "accept" ? "Applicant accepted into the team!" : "Request declined.");
     } catch (err) {
-      setError(err.response?.data?.message || `Failed to ${action} request`);
+      const msg = err.response?.data?.message || `Failed to ${action} request`;
+      setError(msg);
+      toast.error(msg);
     } finally {
       setActingId("");
     }

@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Check, ExternalLink, X } from "lucide-react";
 import api from "../api/client.js";
+import { useToast } from "./ToastProvider.jsx";
 
 const POLL_INTERVAL_MS = 30_000; // 30 seconds
 
-export default function NotificationBell() {
+export default function NotificationBell({ dark = false }) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [count, setCount] = useState(0);
@@ -58,8 +60,11 @@ export default function NotificationBell() {
     try {
       await api.put(`/join-requests/${requestId}/${action}`);
       await fetchNotifications();
+      toast.success(action === "accept" ? "Applicant accepted into the team!" : "Request declined.");
     } catch (err) {
-      setError(err.response?.data?.message || `Failed to ${action} request`);
+      const msg = err.response?.data?.message || `Failed to ${action} request`;
+      setError(msg);
+      toast.error(msg);
     } finally {
       setActing("");
     }
@@ -70,7 +75,11 @@ export default function NotificationBell() {
       {/* Bell button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+        className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+          dark
+            ? "text-white/90 hover:bg-white/15"
+            : "text-slate-600 hover:bg-slate-100"
+        }`}
         aria-label={`Notifications${count > 0 ? ` (${count} pending)` : ""}`}
       >
         <Bell size={18} />

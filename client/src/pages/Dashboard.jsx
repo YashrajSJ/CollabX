@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../api/client.js";
+import DashboardStatusBar from "../components/DashboardStatusBar.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import Loader from "../components/Loader.jsx";
 import SkillBadges from "../components/SkillBadges.jsx";
@@ -25,6 +26,7 @@ const statusStyles = {
 };
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -43,26 +45,43 @@ export default function Dashboard() {
     load();
   }, []);
 
-  if (loading) return <Loader label="Loading your campus hub..." />;
-
-  if (error) {
+  if (loading) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
-        <p className="text-lg font-semibold text-rose-800">Something went wrong</p>
-        <p className="mt-1 text-sm text-rose-600">{error}</p>
-        <button
-          onClick={load}
-          className="mt-4 rounded-xl bg-[#00072D] px-5 py-2 text-sm font-medium text-white hover:bg-[#0a1744] transition-colors shadow-sm"
-        >
-          Retry
-        </button>
+      <div className="mx-auto max-w-6xl px-4 pt-28 pb-8">
+        <Loader label="Loading your campus hub..." />
       </div>
     );
   }
 
-  if (!data?.user) return <Loader label="Loading dashboard..." />;
+  if (error) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pt-28 pb-8">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
+          <p className="text-lg font-semibold text-rose-800">Something went wrong</p>
+          <p className="mt-1 text-sm text-rose-600">{error}</p>
+          <button
+            onClick={load}
+            className="mt-4 rounded-xl bg-[#00072D] px-5 py-2 text-sm font-medium text-white hover:bg-[#0a1744] transition-colors shadow-sm"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data?.user) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pt-28 pb-8">
+        <Loader label="Loading dashboard..." />
+      </div>
+    );
+  }
 
   const name = data.user.name || "Student";
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const createdProjects = data.createdProjects || [];
   const applications = data.applications || [];
   const recommended = data.recommendedProjects || [];
@@ -75,151 +94,217 @@ export default function Dashboard() {
   );
   const teamsJoinedCount =
     data.metrics?.teamsJoined ?? data.metrics?.activeMemberships ?? 0;
+  const projectsCreatedCount = data.metrics?.projectsCreated || 0;
 
-  // Outstanding tasks calculation
-  const hasOutstandingTasks =
-    totalPending > 0 || expiringSoon.length > 0;
+  // Profile completeness calculation (mirrors Profile.jsx)
+  const profileChecks = [
+    Boolean(data.user.college),
+    Boolean(data.user.branch),
+    Boolean(data.user.headline),
+    Boolean(data.user.bio),
+    (data.user.skills || []).length >= 2,
+    Boolean(data.user.github),
+    Boolean(data.user.linkedin),
+  ];
+  const completenessPercent = Math.round(
+    (profileChecks.filter(Boolean).length / profileChecks.length) * 100
+  );
+
+  const firstPendingProject = createdProjects.find(
+    (p) => (p.pendingRequestsCount || 0) > 0
+  );
+  const topSkillList = (data.user.skills || []).slice(0, 2);
+  const topMatchProject = recommended[0] || null;
+
+  // Situation-aware hero prompt
+  let situation = {
+    tone: "caught_up",
+    text: topSkillList.length
+      ? `You're all caught up! Explore projects matching your ${topSkillList.join(" & ")} skills.`
+      : "You're all caught up! Explore open campus projects and find your next team.",
+    ctaLabel: "View Recommendations",
+    ctaTo: "/projects",
+  };
+
+  if (totalPending > 0 && firstPendingProject) {
+    situation = {
+      tone: "attention",
+      text: `${totalPending} student${totalPending !== 1 ? "s are" : " is"} waiting to join your project${totalPending !== 1 ? "s" : ""}.`,
+      ctaLabel: "Review Applications",
+      ctaTo: `/projects/${firstPendingProject._id}/requests`,
+    };
+  } else if (completenessPercent < 100) {
+    situation = {
+      tone: "profile",
+      text: `Your profile is ${completenessPercent}% complete — add details for sharper skill matches.`,
+      ctaLabel: "Complete Profile",
+      ctaTo: "/profile/edit",
+    };
+  } else if (projectsCreatedCount === 0) {
+    situation = {
+      tone: "create",
+      text: "Have an idea? Publish your first project and start building a team.",
+      ctaLabel: "Create First Project",
+      ctaTo: "/projects/create",
+    };
+  }
 
   return (
-    <div className="space-y-8">
-      {/* ── Welcome & Top Action Bar ── */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/60 pb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFD700] px-3 py-1 text-xs font-bold text-black border border-amber-300 shadow-2xs">
-              <Sparkles size={13} className="text-black" /> Campus Hub
+    <div>
+      {/* ── Full-Bleed Hero Synced with Navbar ── */}
+      <section className="relative w-full overflow-hidden bg-slate-950 text-white pt-36 pb-14 md:pt-32 md:pb-20 lg:pt-36 lg:pb-24">
+        {/* Crisp full-bleed background photograph */}
+        <img
+          src="/hero-section.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_55%]"
+        />
+        {/* Clean editorial scrim so text is legible while students & desks stay bright */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/15" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/35" />
+
+        <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-4 md:flex-row md:items-end md:justify-between">
+          {/* Left: Clean Editorial Typography & CTAs directly over the image */}
+          <div className="max-w-2xl space-y-4">
+            <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow-sm sm:text-5xl leading-[1.12]">
+              {greeting}, {name} 👋
+            </h1>
+            <p className="max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg drop-shadow-xs">
+              Build your team, review applicants, and discover campus projects that match your skills.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                to="/projects/create"
+                className="group inline-flex items-center gap-2 rounded-xl bg-[#FFD700] px-5 py-3 text-sm font-bold text-black shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#f2cb00] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD700]"
+              >
+                <Plus size={16} strokeWidth={2.5} />
+                Post a Project
+              </Link>
+              <Link
+                to="/projects"
+                className="group inline-flex items-center gap-2 rounded-xl border border-white/40 bg-black/35 px-5 py-3 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                Explore Projects
+                <ArrowRight
+                  size={15}
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+            </div>
+          </div>
+
+          {/* Right: Clear action quick-link pill */}
+          <Link
+            to={
+              totalPending > 0 && firstPendingProject
+                ? `/projects/${firstPendingProject._id}/requests`
+                : projectsCreatedCount > 0
+                ? "/profile"
+                : "/projects"
+            }
+            className="group inline-flex w-fit items-center gap-2.5 self-start rounded-xl border border-white/25 bg-black/55 px-4 py-2.5 text-xs font-medium text-slate-100 shadow-sm transition-all hover:border-[#FFD700]/70 hover:bg-black/70 md:self-end"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#FFD700]" />
+            <span>
+              {totalPending > 0 && firstPendingProject
+                ? `Review ${totalPending} Incoming Request${totalPending !== 1 ? "s" : ""}`
+                : projectsCreatedCount > 0
+                ? `View Your ${projectsCreatedCount} Created Project${projectsCreatedCount !== 1 ? "s" : ""}`
+                : "Browse Open Campus Projects"}
             </span>
-            {data.user.college && (
-              <span className="text-xs font-medium text-slate-500">
-                · {data.user.college}
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Welcome back, {name} 👋
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Track your collaborative teams, review incoming applicants, and discover new projects.
-          </p>
-
-          {/* Quick Action Chips */}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link
-              to="/projects/create"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFD700] hover:bg-[#F0C800] px-3 py-1 text-xs font-bold text-black transition border border-amber-300 shadow-2xs"
-            >
-              <Plus size={13} className="text-black stroke-[2.5]" /> Post New Idea
-            </Link>
-            <Link
-              to="/projects"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFD700] hover:bg-[#F0C800] px-3 py-1 text-xs font-bold text-black transition border border-amber-300 shadow-2xs"
-            >
-              <FolderKanban size={13} className="text-black stroke-[2.5]" /> Explore All Teams
-            </Link>
-            <Link
-              to="/profile"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFD700] hover:bg-[#F0C800] px-3 py-1 text-xs font-bold text-black transition border border-amber-300 shadow-2xs"
-            >
-              <Users size={13} className="text-black stroke-[2.5]" /> View Profile
-            </Link>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Link
-            to="/projects"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:shadow-xs transition-all"
-          >
-            Browse Teams
-          </Link>
-          <Link
-            to="/projects/create"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#00072D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0a1744] hover:shadow-md transition-all shadow-sm"
-          >
-            <Plus size={16} /> New Project
+            <ArrowRight
+              size={14}
+              className="text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[#FFD700]"
+            />
           </Link>
         </div>
-      </div>
+      </section>
 
-      {/* ── Contextual Mission Control Banner ── */}
-      {hasOutstandingTasks && (
-        <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/90 via-amber-50/40 to-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 transition-all">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black shadow-xs border border-amber-300">
-              <Sparkles size={18} className="text-black" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">
-                {totalPending > 0
-                  ? `You have ${totalPending} pending applicant${totalPending !== 1 ? "s" : ""} waiting for review.`
-                  : "You're all caught up on project requests!"}
-              </p>
-              <p className="text-xs text-slate-600">
-                {expiringSoon.length > 0
-                  ? `Reminder: "${expiringSoon[0].title}" deadline is approaching in less than 5 days.`
-                  : "Your active teams are recruiting students across campus."}
-              </p>
-            </div>
-          </div>
-          {totalPending > 0 && createdProjects.find((p) => (p.pendingRequestsCount || 0) > 0) && (
-            <Link
-              to={`/projects/${createdProjects.find((p) => (p.pendingRequestsCount || 0) > 0)._id}/requests`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#00072D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0a1744] shadow-xs transition"
-            >
-              Review Applicants →
-            </Link>
-          )}
-        </div>
-      )}
+      {/* ── Main Dashboard Content Container ── */}
+      <div className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+        {/* Separate Component: Campus Status, Profile Completion & Top Match */}
+        <DashboardStatusBar
+          user={data.user}
+          completenessPercent={completenessPercent}
+          situation={situation}
+          topMatchProject={topMatchProject}
+        />
 
       {/* ── Metric Cards (Compact & Explanatory) ── */}
       <div className="grid gap-4 sm:grid-cols-3">
         {/* Metric 1: Projects Created */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-100 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200/50">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate(createdProjects.length > 0 ? "/profile" : "/projects/create")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navigate(createdProjects.length > 0 ? "/profile" : "/projects/create");
+            }
+          }}
+          className="cursor-pointer rounded-2xl border border-slate-300/80 bg-slate-200/75 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-[#FFD700]"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Projects Created
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-900 shadow-2xs border border-slate-200/80">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-900 shadow-2xs border border-slate-300/70">
               <FolderKanban size={16} />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <p className="text-3xl font-extrabold text-slate-900">
-              {data.metrics?.projectsCreated || 0}
+              {projectsCreatedCount}
             </p>
-            <span className="text-xs text-slate-500">lead creator</span>
+            <span className="text-xs text-slate-600">lead creator</span>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs">
-            <span className="text-slate-500">Active roster</span>
+          <div className="mt-3 flex items-center justify-between border-t border-slate-300/70 pt-2.5 text-xs">
+            <span className="text-slate-600">View created roster</span>
             <Link
               to="/projects/create"
-              className="font-medium text-[#00072D] hover:text-[#0a1744]"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-[#00072D] hover:text-[#0a1744]"
             >
               + Create new
             </Link>
           </div>
         </div>
 
-        {/* Metric 2: Teams Joined (Fixed Logic) */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-100 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200/50">
+        {/* Metric 2: Teams Joined */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate(teamsJoinedCount > 0 ? "/profile" : "/projects")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navigate(teamsJoinedCount > 0 ? "/profile" : "/projects");
+            }
+          }}
+          className="cursor-pointer rounded-2xl border border-slate-300/80 bg-slate-200/75 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-[#FFD700]"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Teams Joined
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-900 shadow-2xs border border-slate-200/80">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-900 shadow-2xs border border-slate-300/70">
               <Users size={16} />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <p className="text-3xl font-extrabold text-slate-900">{teamsJoinedCount}</p>
-            <span className="text-xs text-slate-500">external teams</span>
+            <span className="text-xs text-slate-600">external teams</span>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs">
-            <span className="text-slate-500">Collaborating</span>
+          <div className="mt-3 flex items-center justify-between border-t border-slate-300/70 pt-2.5 text-xs">
+            <span className="text-slate-600">Collaborating</span>
             <Link
               to="/projects"
-              className="font-medium text-[#00072D] hover:text-[#0a1744]"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-[#00072D] hover:text-[#0a1744]"
             >
               Find teammates →
             </Link>
@@ -227,12 +312,33 @@ export default function Dashboard() {
         </div>
 
         {/* Metric 3: Incoming Requests */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-100 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200/50">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            navigate(
+              firstPendingProject
+                ? `/projects/${firstPendingProject._id}/requests`
+                : "/projects"
+            )
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navigate(
+                firstPendingProject
+                  ? `/projects/${firstPendingProject._id}/requests`
+                  : "/projects"
+              );
+            }
+          }}
+          className="cursor-pointer rounded-2xl border border-slate-300/80 bg-slate-200/75 p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFD700] hover:shadow-md hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-[#FFD700]"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Incoming Requests
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg shadow-2xs border border-slate-200/80 bg-white text-slate-900">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg shadow-2xs border border-slate-300/70 bg-white text-slate-900">
               <Bell size={16} />
             </div>
           </div>
@@ -244,25 +350,25 @@ export default function Dashboard() {
             >
               {totalPending}
             </p>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-600">
               {totalPending === 1 ? "applicant" : "applicants"}
             </span>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs">
-            <span className="text-slate-500">
+          <div className="mt-3 flex items-center justify-between border-t border-slate-300/70 pt-2.5 text-xs">
+            <span className="text-slate-600">
               {totalPending > 0 ? "Action required" : "All caught up"}
             </span>
-            {totalPending > 0 ? (
-              <span className="font-semibold text-amber-600">Review below ↓</span>
+            {totalPending > 0 && firstPendingProject ? (
+              <span className="font-semibold text-amber-700">Review requests →</span>
             ) : (
-              <span className="text-slate-400">No pending</span>
+              <span className="text-slate-500">No pending</span>
             )}
           </div>
         </div>
       </div>
 
-      {/* ── Outstanding Work / Action Required Banner ── */}
-      {hasOutstandingTasks && (
+      {/* ── Expiring Deadlines Reminder Banner ── */}
+      {expiringSoon.length > 0 && (
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black border border-amber-300">
@@ -270,15 +376,9 @@ export default function Dashboard() {
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-bold text-amber-900">
-                Action Required on Your Projects
+                Upcoming Project Deadlines
               </h2>
               <div className="mt-2 space-y-1.5 text-xs text-amber-800">
-                {totalPending > 0 && (
-                  <p className="flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    You have <strong>{totalPending} join request{totalPending > 1 ? "s" : ""}</strong> waiting for your review.
-                  </p>
-                )}
                 {expiringSoon.map((p) => (
                   <p key={p._id} className="flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
@@ -345,11 +445,11 @@ export default function Dashboard() {
                   <div>
                     {/* Top match & category */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                         {proj.category}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           match.percent >= 70
                             ? "bg-emerald-50 text-emerald-700"
                             : match.percent >= 40
@@ -368,6 +468,17 @@ export default function Dashboard() {
                       {proj.title}
                     </Link>
 
+                    {/* Match Reason Explanation */}
+                    <p className="mt-1 text-xs font-medium text-emerald-700">
+                      {match.matched?.length > 0
+                        ? `Matches your ${match.matched.slice(0, 2).join(" & ")} ${
+                            match.matched.length === 1 ? "skill" : "skills"
+                          }`
+                        : proj.targetRole
+                        ? `Recruiting for ${proj.targetRole}`
+                        : "Open campus collaboration"}
+                    </p>
+
                     {proj.targetRole && (
                       <p className="mt-1 text-xs font-medium text-slate-700">
                         Looking for: {proj.targetRole}
@@ -379,7 +490,10 @@ export default function Dashboard() {
                     </p>
 
                     <div className="mt-3">
-                      <SkillBadges skills={(proj.requiredSkills || []).slice(0, 3)} />
+                      <SkillBadges
+                        skills={(proj.requiredSkills || []).slice(0, 3)}
+                        matchedSkills={match.matched || []}
+                      />
                     </div>
                   </div>
 
@@ -439,7 +553,7 @@ export default function Dashboard() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <thead className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-400">
                     <tr>
                       <th className="pb-3">Title & Role</th>
                       <th className="pb-3">Team</th>
@@ -465,7 +579,7 @@ export default function Dashboard() {
                             >
                               {project.title}
                             </Link>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-xs text-slate-500">
                               {project.category}
                               {project.targetRole
                                 ? ` · Role: ${project.targetRole}`
@@ -573,9 +687,9 @@ export default function Dashboard() {
                           </p>
                         )}
                         {act.subtitle && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">{act.subtitle}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">{act.subtitle}</p>
                         )}
-                        <p className="text-[10px] text-slate-400 mt-1">
+                        <p className="text-xs text-slate-400 mt-1">
                           {new Date(act.date).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -701,6 +815,7 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

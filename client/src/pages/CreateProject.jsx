@@ -16,6 +16,7 @@ import {
 import api from "../api/client.js";
 import SkillPicker from "../components/SkillPicker.jsx";
 import ProjectCard from "../components/ProjectCard.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
 import {
   COLLABORATION_MODES,
   PROJECT_CATEGORIES,
@@ -25,6 +26,7 @@ import {
 
 export default function CreateProject() {
   const navigate = useNavigate();
+  const toast = useToast();
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split("T")[0];
 
   const [form, setForm] = useState({
@@ -44,13 +46,31 @@ export default function CreateProject() {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [touched, setTouched] = useState({});
 
   function update(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
+  function markTouched(field) {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  }
+
+  const titleError = touched.title && !form.title.trim() ? "Project title is required." : "";
+  const descError =
+    touched.description && !form.description.trim()
+      ? "Project description is required."
+      : "";
+  const deadlineError =
+    touched.deadline && !form.deadline
+      ? "Application deadline is required."
+      : touched.deadline && new Date(form.deadline) <= new Date()
+      ? "Deadline must be a future date."
+      : "";
+
   async function onSubmit(e) {
     e.preventDefault();
+    setTouched({ title: true, description: true, deadline: true });
     if (!form.title.trim()) {
       setError("Please provide a project title");
       return;
@@ -72,9 +92,12 @@ export default function CreateProject() {
     setError("");
     try {
       const res = await api.post("/projects", form);
+      toast.success("Project published successfully!");
       navigate(`/projects/${res.data.project._id}`);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to create project");
+      const msg = err.response?.data?.message || "Failed to create project";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -144,7 +167,7 @@ export default function CreateProject() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Project Title *
                 </label>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {form.title.length}/80
                 </span>
               </div>
@@ -152,10 +175,18 @@ export default function CreateProject() {
                 required
                 maxLength={80}
                 placeholder="e.g. Campus Ride Share App, Hackathon AI Health Assistant"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition"
+                className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                  titleError
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                    : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+                }`}
                 value={form.title}
                 onChange={(e) => update("title", e.target.value)}
+                onBlur={() => markTouched("title")}
               />
+              {titleError && (
+                <p className="mt-1 text-xs font-medium text-rose-600">{titleError}</p>
+              )}
             </div>
 
             {/* Category & Stage */}
@@ -197,20 +228,39 @@ export default function CreateProject() {
 
             {/* Description */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Detailed Description *
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Detailed Description *
+                </label>
+                <span
+                  className={`text-xs ${
+                    form.description.length > 900 ? "text-amber-600 font-medium" : "text-slate-400"
+                  }`}
+                >
+                  {form.description.length}/1000
+                </span>
+              </div>
               <textarea
                 required
                 rows={4}
+                maxLength={1000}
                 placeholder="Describe what your project does, what problem it solves, what progress you've made, and what parts you need help building..."
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition"
+                className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                  descError
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                    : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+                }`}
                 value={form.description}
                 onChange={(e) => update("description", e.target.value)}
+                onBlur={() => markTouched("description")}
               />
-              <p className="mt-1 text-[11px] text-slate-400">
-                Tip: Clear descriptions receive 3x more relevant applicants.
-              </p>
+              {descError ? (
+                <p className="mt-1 text-xs font-medium text-rose-600">{descError}</p>
+              ) : (
+                <p className="mt-1 text-xs text-slate-400">
+                  Tip: Clear descriptions receive 3x more relevant applicants.
+                </p>
+              )}
             </div>
           </div>
 
@@ -319,10 +369,18 @@ export default function CreateProject() {
                   required
                   type="date"
                   min={tomorrowStr}
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:ring-2 transition ${
+                    deadlineError
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                      : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+                  }`}
                   value={form.deadline}
                   onChange={(e) => update("deadline", e.target.value)}
+                  onBlur={() => markTouched("deadline")}
                 />
+                {deadlineError && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{deadlineError}</p>
+                )}
               </div>
 
               {/* Collaboration Mode */}
